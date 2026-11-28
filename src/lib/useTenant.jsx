@@ -4,7 +4,7 @@ import { supabase } from './supabase'
 const TenantContext = createContext(null)
 
 // Super admin emails that can access the SuperAdmin panel
-const SUPER_ADMIN_EMAILS = ['admin@chekadmin.com', 'naturel@admin.com', 'admin@nexusia.com']
+const SUPER_ADMIN_EMAILS = ['admin@chekadmin.com', 'naturel@admin.com', 'admin@nexusia.com', 'admin@nexusgrouptec.com']
 
 export function TenantProvider({ session, children }) {
   const [tenantState, setTenantState] = useState({
