@@ -20,6 +20,7 @@ const Reports = lazy(() => import('./pages/Reports'))
 const Settings = lazy(() => import('./pages/Settings'))
 const UsersPage = lazy(() => import('./pages/Users'))
 const Calendar = lazy(() => import('./pages/Calendar'))
+const Support = lazy(() => import('./pages/Support'))
 const Marketing = lazy(() => import('./pages/Marketing'))
 const Products = lazy(() => import('./pages/Products'))
 const SuperAdmin = lazy(() => import('./pages/SuperAdmin'))
@@ -125,6 +126,7 @@ function App() {
         <Route path="reports" element={<Navigate to="/reportes" replace />} />
         
         <Route path="calendario" element={<Calendar />} />
+        <Route path="soporte" element={<Support />} />
         <Route path="marketing" element={<Marketing />} />
         
         <Route path="usuarios" element={<AdminRoute><UsersPage /></AdminRoute>} />

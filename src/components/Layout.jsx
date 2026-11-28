@@ -4,7 +4,7 @@ import {
   LayoutDashboard, MessageSquare, Users, UserCircle, Kanban,
   DollarSign, Truck, Zap, Settings, Search,
   Bell, Menu, Sparkles, LogOut, Calendar,
-  Package, ShieldCheck, Megaphone, AlertCircle, CreditCard, Sun, Moon, ListTodo, Lock
+  Package, ShieldCheck, Megaphone, AlertCircle, CreditCard, Sun, Moon, ListTodo, Lock, LifeBuoy
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useTenant } from '../lib/useTenant'
@@ -116,6 +116,7 @@ export default function Layout({ session }) {
       { to: '/ventas', icon: CreditCard, label: 'Ventas' },
       { to: '/despachos', icon: Truck, label: 'Logística' },
       { to: '/calendario', icon: Calendar, label: 'Calendario' },
+      { to: '/soporte', icon: LifeBuoy, label: 'Soporte técnico' },
     ]},
     { label: 'SISTEMA', items: [
       ...(tenant.isAdmin ? [{ to: '/usuarios', icon: Users, label: 'Usuarios' }] : []),
