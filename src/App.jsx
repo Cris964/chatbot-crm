@@ -21,6 +21,7 @@ const Settings = lazy(() => import('./pages/Settings'))
 const UsersPage = lazy(() => import('./pages/Users'))
 const Calendar = lazy(() => import('./pages/Calendar'))
 const Support = lazy(() => import('./pages/Support'))
+const GlobalDashboard = lazy(() => import('./pages/GlobalDashboard'))
 const Marketing = lazy(() => import('./pages/Marketing'))
 const Products = lazy(() => import('./pages/Products'))
 const SuperAdmin = lazy(() => import('./pages/SuperAdmin'))
@@ -127,6 +128,7 @@ function App() {
         
         <Route path="calendario" element={<Calendar />} />
         <Route path="soporte" element={<Support />} />
+        <Route path="global" element={<GlobalDashboard />} />
         <Route path="marketing" element={<Marketing />} />
         
         <Route path="usuarios" element={<AdminRoute><UsersPage /></AdminRoute>} />
