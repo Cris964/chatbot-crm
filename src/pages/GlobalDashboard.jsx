@@ -28,25 +28,31 @@ export default function GlobalDashboard() {
   const load = useCallback(async () => {
     setLoading(true); setError('')
     const from = new Date(Date.now() - days * 86400e3).toISOString()
-    try {
-      const [orders, leads, convs, clients] = await Promise.all([
-        fetchAll(supabase, 'orders', 'id, total, created_at, client_id', q => q.gte('created_at', from)),
-        fetchAll(supabase, 'leads', 'id, stage, created_at, client_id', q => q.gte('created_at', from)),
-        fetchAll(supabase, 'conversations', 'id, created_at, client_id', q => q.gte('created_at', from)),
-        supabase.from('clients').select('id, name, active').limit(500),
-      ])
-      setData({
-        orders: orders.rows || [],
-        leads: leads.rows || [],
-        convs: convs.rows || [],
-        clients: clients.data || [],
-      })
-      setUpdatedAt(new Date())
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setLoading(false)
+    const fails = []
+    const safe = async (label, fn) => {
+      try { return await fn() } catch (e) { fails.push(`${label}: ${e.message || e}`); return null }
     }
+
+    const [orders, leads, convs, clientsRes] = await Promise.all([
+      safe('orders', () => fetchAll(supabase, 'orders', 'id, total, created_at, client_id', q => q.gte('created_at', from))),
+      safe('leads', () => fetchAll(supabase, 'leads', 'id, stage, created_at, client_id', q => q.gte('created_at', from))),
+      safe('conversations', () => fetchAll(supabase, 'conversations', 'id, created_at, client_id', q => q.gte('created_at', from))),
+      safe('clients', async () => {
+        const r = await supabase.from('clients').select('id, name, active').limit(500)
+        if (r.error) throw new Error(r.error.message)
+        return r
+      }),
+    ])
+
+    setData({
+      orders: orders?.rows || [],
+      leads: leads?.rows || [],
+      convs: convs?.rows || [],
+      clients: clientsRes?.data || [],
+    })
+    setError(fails.join(' · '))
+    setUpdatedAt(new Date())
+    setLoading(false)
   }, [days])
 
   useEffect(() => { load() }, [load])
