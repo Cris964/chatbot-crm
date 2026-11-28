@@ -146,10 +146,10 @@ export default function Support() {
   const initials = (form.userName || 'U').slice(0, 2).toUpperCase()
 
   return (
-    <div style={{ maxWidth: 1080, margin: '0 auto', padding: '28px 28px 64px' }}>
+    <div className="sup-wrap" style={{ maxWidth: 1080, margin: '0 auto' }}>
       {/* Encabezado */}
-      <div style={{ ...surface, padding: '26px 28px', marginBottom: 18, display: 'flex', gap: 20, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', gap: 16, alignItems: 'center', minWidth: 260 }}>
+      <div className="sup-head" style={{ ...surface, marginBottom: 18 }}>
+        <div className="sup-head-id">
           <div style={{ width: 48, height: 48, borderRadius: 14, display: 'grid', placeItems: 'center', background: 'linear-gradient(135deg, rgba(67,83,255,.22), rgba(108,123,255,.10))', color: '#8b96ff', border: '1px solid rgba(67,83,255,.25)' }}>
             <LifeBuoy size={22} />
           </div>
@@ -161,6 +161,7 @@ export default function Support() {
           </div>
         </div>
         <button
+          className="sup-cta"
           onClick={() => setOpen(true)}
           style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '11px 20px', borderRadius: 12, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: '0.85rem', background: 'linear-gradient(135deg,#4353FF,#6C7BFF)', color: '#fff', boxShadow: '0 10px 24px rgba(67,83,255,.30)' }}
         >
@@ -169,7 +170,7 @@ export default function Support() {
       </div>
 
       {/* Métricas */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12, marginBottom: 18 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(96px, 1fr))', gap: 10, marginBottom: 18 }}>
         {[
           { k: 'Abiertos', v: stats.abiertos, c: '#3b82f6', d: 'en espera o en proceso' },
           { k: 'Cerrados', v: stats.cerrados, c: '#10b981', d: 'resueltos por el equipo' },
@@ -391,7 +392,18 @@ export default function Support() {
         </div>
       )}
 
-      <style>{`@keyframes spin { to { transform: rotate(360deg) } }`}</style>
+      <style>{`
+        @keyframes spin { to { transform: rotate(360deg) } }
+        .sup-wrap { padding: 28px 28px 64px; }
+        .sup-head { padding: 24px 26px; display: flex; gap: 18px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+        .sup-head-id { display: flex; gap: 15px; align-items: flex-start; flex: 1; min-width: 240px; }
+        @media (max-width: 640px) {
+          .sup-wrap { padding: 14px 14px 48px; }
+          .sup-head { padding: 18px 16px; gap: 14px; }
+          .sup-head-id { min-width: 0; gap: 12px; }
+          .sup-cta { width: 100%; justify-content: center; }
+        }
+      `}</style>
     </div>
   )
 }
