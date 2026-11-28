@@ -37,6 +37,14 @@ export async function kanba(path, { method = 'GET', body } = {}) {
 
 export function buildTaskPayload({ title, priority, description, userName, userEmail, clientName }) {
   const prefix = PRIORITY_PREFIX[priority] || PRIORITY_PREFIX.media
+  const [plain, attachBlock] = String(description || '').split('[ADJUNTOS]')
+  const attachLines = (attachBlock || '')
+    .split('\n')
+    .map(l => l.trim())
+    .filter(Boolean)
+    .map((url, i) => `![adjunto ${i + 1}](${url})`)
+    .join('\n')
+
   const body = [
     `**Reportado por:** ${userName || 'Usuario del CRM'}`,
     userEmail ? `**Correo:** ${userEmail}` : null,
@@ -45,7 +53,8 @@ export function buildTaskPayload({ title, priority, description, userName, userE
     '',
     '---',
     '',
-    description || '(sin descripción)',
+    plain.trim() || '(sin descripción)',
+    attachLines ? `\n${attachLines}` : '',
   ].filter(Boolean).join('\n')
 
   return { title: `${prefix} ${title}`.slice(0, 255), description: body }
