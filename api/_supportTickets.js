@@ -31,14 +31,16 @@ export default async function handler(req, res) {
       .eq('user_id', user.id)
       .maybeSingle()
 
-    const clientId = member?.client_id
-    if (!clientId) return res.status(400).json({ error: 'Tu usuario no está vinculado a una empresa' })
+    // El super administrador no tiene empresa: usamos el contexto global
+    // y sus casos se filtran por usuario.
+    const GLOBAL_ID = '00000000-0000-0000-0000-000000000000'
+    const ownClient = member?.client_id || null
+    const clientId = ownClient || GLOBAL_ID
 
     if (req.method === 'GET') {
-      const { data: tickets, error } = await supabase
-        .from('support_tickets')
-        .select('*')
-        .eq('client_id', clientId)
+      let query = supabase.from('support_tickets').select('*')
+      query = ownClient ? query.eq('client_id', ownClient) : query.eq('user_id', user.id)
+      const { data: tickets, error } = await query
         .order('created_at', { ascending: false })
         .limit(50)
 
