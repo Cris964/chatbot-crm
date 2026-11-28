@@ -9,7 +9,7 @@ import {
   MessageSquare, Database
 } from 'lucide-react'
 
-const SUPER_ADMIN_EMAILS = ['admin@chekadmin.com', 'naturel@admin.com']
+const SUPER_ADMIN_EMAILS = ['admin@chekadmin.com', 'naturel@admin.com', 'admin@nexusgrouptec.com']
 
 export default function SuperAdmin() {
   const { session } = useOutletContext()
