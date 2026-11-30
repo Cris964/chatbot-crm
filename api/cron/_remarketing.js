@@ -70,6 +70,15 @@ export default async function handler(req, res) {
             const timeSinceLastUpdateMs = now.getTime() - new Date(c.updated_at).getTime();
             const hoursSince = timeSinceLastUpdateMs / (1000 * 60 * 60);
 
+            // Ventana de 24 h de WhatsApp: fuera de ella el texto libre se rechaza.
+            const lastUser = [...msgs].reverse().find(m => m.role === 'user');
+            if (!lastUser) continue;
+            const hoursSinceUser = (now.getTime() - new Date(lastUser.timestamp || lastUser.time || 0).getTime()) / (1000 * 60 * 60);
+            if (!(hoursSinceUser <= 23.5)) {
+                console.log(`[REMARKETING] fuera de ventana 24h: ${c.user_phone} (${Math.round(hoursSinceUser)}h)`);
+                continue;
+            }
+
             // Reglas de Drip Campaign:
             // Intento 1 (4h): consecutiveAgents == 1 y hours >= 4
             // Intento 2 (24h): consecutiveAgents == 2 y hours >= 24
@@ -120,11 +129,17 @@ export default async function handler(req, res) {
                         const WHATSAPP_TOKEN = clientSetup.whatsapp_token || process.env.WHATSAPP_TOKEN;
                         const PHONE_NUMBER_ID = clientSetup.phone_number_id || process.env.PHONE_NUMBER_ID;
 
-                        await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
+                        const sendRes = await fetch(`https://graph.facebook.com/v21.0/${PHONE_NUMBER_ID}/messages`, {
                             method: 'POST',
                             headers: { 'Authorization': `Bearer ${WHATSAPP_TOKEN}`, 'Content-Type': 'application/json' },
                             body: JSON.stringify({ messaging_product: 'whatsapp', to: c.user_phone, type: 'text', text: { body: reply } })
                         });
+
+                        if (!sendRes.ok) {
+                            const err = await sendRes.text();
+                            console.error(`[REMARKETING] Meta rechazó el envío a ${c.user_phone}: ${sendRes.status} ${err.slice(0, 160)}`);
+                            continue;
+                        }
 
                         msgs.push({ role: 'agent', content: reply, timestamp: new Date().toISOString() });
                         await supabase.from('conversations').update({ messages: msgs, updated_at: new Date().toISOString() }).eq('id', c.id);
