@@ -11,6 +11,8 @@ export default async function handler(req, res) {
     // Este script puede ser ejecutado externamente cada 1 hora o 4 horas.
     // Escanea conversaciones activas que no han tenido respuesta en al menos 4 horas.
     const now = new Date();
+    // Ventana base: la mínima configurable (4 h). Cada cliente puede ajustar su
+    // primer aviso con clients.remarketing_hours y apagarlo con remarketing_enabled.
     const fourHoursAgo = new Date(now.getTime() - 4 * 60 * 60 * 1000).toISOString();
 
     let totalSent = 0;
@@ -21,9 +23,34 @@ export default async function handler(req, res) {
         .eq('archived', false)
         .lte('updated_at', fourHoursAgo); // Solo revisar los que llevan más de 4 horas sin actividad
 
+    // Cache de reglas por cliente
+    const rules = new Map();
+    async function getRule(clientId) {
+        if (rules.has(clientId)) return rules.get(clientId);
+        let rule = { hours: 4, enabled: true, ask: 'interes' };
+        try {
+            const { data } = await supabase
+                .from('clients')
+                .select('remarketing_enabled, remarketing_hours, remarketing_question')
+                .eq('id', clientId)
+                .maybeSingle();
+            if (data) {
+                rule = {
+                    hours: Number(data.remarketing_hours) > 0 ? Number(data.remarketing_hours) : 4,
+                    enabled: data.remarketing_enabled !== false,
+                    ask: data.remarketing_question || 'interes',
+                };
+            }
+        } catch (e) { /* columnas aún no creadas: se usa el valor por defecto */ }
+        rules.set(clientId, rule);
+        return rule;
+    }
+
     if (convs) {
         for (const c of convs) {
             if (c.channel === 'web') continue; // Solo WhatsApp
+            const preRule = await getRule(c.client_id);
+            if (!preRule.enabled) continue;
             if (c.user_phone && c.user_phone.length > 14) continue; // Skip CTWA masked IDs since proactive text messages might be blocked without context
 
             const msgs = c.messages || [];
@@ -50,9 +77,13 @@ export default async function handler(req, res) {
             let shouldSend = false;
             let attempt = 0;
 
-            if (consecutiveAgents === 1 && hoursSince >= 4) { shouldSend = true; attempt = 1; }
-            else if (consecutiveAgents === 2 && hoursSince >= 24) { shouldSend = true; attempt = 2; }
-            else if (consecutiveAgents === 3 && hoursSince >= 48) { shouldSend = true; attempt = 3; }
+            // Configuración por empresa (se lee más abajo y se cachea por client_id).
+            const cfg = await getRule(c.client_id);
+            const firstHours = cfg.hours;
+
+            if (consecutiveAgents === 1 && hoursSince >= firstHours) { shouldSend = true; attempt = 1; }
+            else if (consecutiveAgents === 2 && hoursSince >= Math.max(24, firstHours * 4)) { shouldSend = true; attempt = 2; }
+            else if (consecutiveAgents === 3 && hoursSince >= Math.max(48, firstHours * 8)) { shouldSend = true; attempt = 3; }
 
             if (shouldSend) {
                 console.log(`Remarketing intento ${attempt} para ${c.user_phone}`);
@@ -62,8 +93,10 @@ export default async function handler(req, res) {
                     const clientSetup = clients[0];
                     
                     let instruction = "";
-                    if (attempt === 1) instruction = "El cliente lleva 4 horas sin responder. Hazle una pregunta muy corta y amigable para saber si pudo ver la información o si tiene dudas.";
-                    else if (attempt === 2) instruction = "El cliente lleva 24 horas sin responder. Salúdalo y pregúntale si sigue interesado o si le gustaría agendar una reunión virtual para revisar opciones.";
+                    if (attempt === 1) instruction = cfg.ask === 'interes'
+                        ? `El cliente lleva ${firstHours} horas sin responder. Pregúntale en una sola frase corta y cordial si sigue interesado en lo que estaba consultando, sin presionar.`
+                        : `El cliente lleva ${firstHours} horas sin responder. Hazle una pregunta muy corta y amigable para saber si pudo ver la información o si tiene dudas.`;
+                    else if (attempt === 2) instruction = `El cliente lleva más de 24 horas sin responder. Salúdalo y pregúntale si sigue interesado o si le gustaría agendar una reunión virtual para revisar opciones.`;
                     else if (attempt === 3) instruction = "El cliente lleva 48 horas sin responder. Envíale un último mensaje de seguimiento muy empático indicando que estás ahí para cuando esté listo para retomar su proyecto.";
 
                     const prompt = `${clientSetup.prompt}\n\n[INSTRUCCIÓN DEL SISTEMA]: ${instruction} MÁXIMO 1 PÁRRAFO CORTO.`;
