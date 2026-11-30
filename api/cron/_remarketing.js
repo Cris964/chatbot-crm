@@ -27,7 +27,7 @@ export default async function handler(req, res) {
     const rules = new Map();
     async function getRule(clientId) {
         if (rules.has(clientId)) return rules.get(clientId);
-        let rule = { hours: 4, enabled: true, ask: 'interes' };
+        let rule = { hours: 4, enabled: false, ask: 'interes' };
         try {
             const { data } = await supabase
                 .from('clients')
