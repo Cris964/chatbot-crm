@@ -165,6 +165,7 @@ export default function Inbox() {
   const [activeFolder, setActiveFolder] = useState('inbox');
   const [labelFilter, setLabelFilter] = useState(null);
   const [labelMenuOpen, setLabelMenuOpen] = useState(false)
+  const [videoRoom, setVideoRoom] = useState(null)
   const [showEmoji, setShowEmoji] = useState(false)
   const [showListFilters, setShowListFilters] = useState(false)
   const [statusFilter, setStatusFilter] = useState('all');
@@ -2309,6 +2310,81 @@ export default function Inbox() {
                     <Bot size={12} />
                     <span>{botActive ? 'IA activa' : 'IA en pausa'}</span>
                   </button>
+
+                  {/* Videollamada con el cliente (Jitsi: sin cuenta ni instalar) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const id = 'nexuscrm-' + Math.random().toString(36).slice(2, 10)
+                      setVideoRoom(`https://meet.jit.si/${id}`)
+                    }}
+                    title="Iniciar videollamada con el cliente"
+                    aria-label="Iniciar videollamada"
+                    style={{
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      width: 32, height: 32, borderRadius: 20, cursor: 'pointer', flexShrink: 0,
+                      background: 'rgba(16,185,129,0.12)', border: '1px solid rgba(16,185,129,0.35)',
+                      color: 'var(--accent-emerald, #10b981)'
+                    }}
+                  >
+                    <Video size={14} />
+                  </button>
+
+                  {videoRoom && (
+                    <div
+                      onClick={() => setVideoRoom(null)}
+                      style={{ position: 'fixed', inset: 0, zIndex: 300, background: 'rgba(3,6,18,.7)', backdropFilter: 'blur(6px)', display: 'grid', placeItems: 'center', padding: 20 }}
+                    >
+                      <div
+                        onClick={e => e.stopPropagation()}
+                        style={{ width: '100%', maxWidth: 520, background: 'var(--bg-elevated, #16161f)', border: '1px solid var(--glass-border, rgba(255,255,255,.1))', borderRadius: 18, padding: 24, boxShadow: '0 30px 80px rgba(0,0,0,.5)' }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                          <h3 style={{ margin: 0, fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <Video size={17} style={{ color: '#10b981' }} /> Videollamada con {selectedConv?.name || 'el cliente'}
+                          </h3>
+                          <button type="button" onClick={() => setVideoRoom(null)} style={{ background: 'transparent', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer', fontSize: 18 }}>×</button>
+                        </div>
+
+                        <p style={{ margin: '0 0 12px', fontSize: '0.84rem', color: 'var(--text-secondary, #94a3b8)' }}>
+                          Envía este enlace en el chat. El cliente entra desde el navegador, sin instalar nada ni crear cuenta.
+                        </p>
+
+                        <input
+                          readOnly
+                          value={videoRoom}
+                          onFocus={e => e.target.select()}
+                          style={{ width: '100%', padding: '11px 13px', borderRadius: 11, border: '1px solid var(--glass-border)', background: 'rgba(var(--overlay-rgb, 255,255,255),.04)', color: 'var(--text-primary)', fontSize: '0.83rem', marginBottom: 14 }}
+                        />
+
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                          <button
+                            type="button"
+                            onClick={() => { navigator.clipboard?.writeText(videoRoom) }}
+                            style={{ padding: '9px 16px', borderRadius: 10, border: '1px solid var(--glass-border)', background: 'transparent', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 600 }}
+                          >
+                            Copiar enlace
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nombre = selectedConv?.name?.split(' ')[0] || ''
+                              setNewMessage(`Hola ${nombre}, te comparto el enlace para nuestra videollamada: ${videoRoom}
+
+Entra desde tu navegador, no necesitas instalar nada.`)
+                              setVideoRoom(null)
+                            }}
+                            style={{ padding: '9px 16px', borderRadius: 10, border: 'none', background: 'linear-gradient(135deg,#10b981,#34d399)', color: '#04251a', cursor: 'pointer', fontSize: '0.82rem', fontWeight: 800 }}
+                          >
+                            Poner en el chat
+                          </button>
+                          <a href={videoRoom} target="_blank" rel="noreferrer" style={{ padding: '9px 16px', borderRadius: 10, border: '1px solid rgba(16,185,129,.45)', background: 'rgba(16,185,129,.14)', color: '#34d399', textDecoration: 'none', fontSize: '0.82rem', fontWeight: 700 }}>
+                            Entrar yo
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Etiquetas */}
                   <div style={{ position: 'relative' }}>
