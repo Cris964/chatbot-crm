@@ -294,6 +294,7 @@ export default async function handler(req, res) {
       let conversationId = null;
 
       let quotedText = '';
+      let quotedMeta = null;
       if (messageObj.context && messageObj.context.id && existingChats && existingChats.length > 0) {
         const chat = existingChats[0];
         const quotedMsg = (chat.messages || []).find(m => 
@@ -305,26 +306,30 @@ export default async function handler(req, res) {
           
           if (specificMeta) {
               if (specificMeta.type === 'image') {
-                  quotedText = `\n\n> ↩️ *Respondiendo a imagen:*\n[SEND_IMAGE: ${specificMeta.content}]`;
+                  quotedMeta = { type: 'image', media_url: specificMeta.content };
+                  quotedText = '';
               } else if (specificMeta.type === 'video') {
-                  quotedText = `\n\n> ↩️ *Respondiendo a video:*\n[SEND_VIDEO: ${specificMeta.content}]`;
+                  quotedMeta = { type: 'video', media_url: specificMeta.content };
+                  quotedText = '';
               } else if (specificMeta.type === 'text') {
-                  const shortText = specificMeta.content.substring(0, 30).replace(/\n/g, ' ');
-                  quotedText = `\n\n> ↩️ *Respondiendo a:* "${shortText}..."`;
+                  quotedMeta = { type: 'text', text: String(specificMeta.content || '').slice(0, 120) };
+                  quotedText = '';
               }
           } else if (quotedMsg.media_url && quotedMsg.media_type === 'image') {
-            quotedText = `\n\n> ↩️ *Respondiendo a imagen:*\n[SEND_IMAGE: ${quotedMsg.media_url}]`;
+            quotedMeta = { type: 'image', media_url: quotedMsg.media_url };
+            quotedText = '';
           } else if ((quotedMsg.content || quotedMsg.text || '').includes('[SEND_IMAGE:')) {
             const match = (quotedMsg.content || quotedMsg.text || '').match(/\[SEND_IMAGE:\s*(https?:\/\/[^\]]+)\]/i);
             if (match) {
-              quotedText = `\n\n> ↩️ *Respondiendo a imagen:*\n[SEND_IMAGE: ${match[1]}]`;
+              quotedMeta = { type: 'image', media_url: match[1] };
+              quotedText = '';
             } else {
-              const shortText = (quotedMsg.content || quotedMsg.text || '').substring(0, 30).replace(/\n/g, ' ');
-              quotedText = `\n\n> ↩️ *Respondiendo a:* "${shortText}..."`;
+              quotedMeta = { type: 'text', text: String(quotedMsg.content || quotedMsg.text || '').slice(0, 120) };
+              quotedText = '';
             }
           } else {
-            const shortText = (quotedMsg.content || quotedMsg.text || '').substring(0, 30).replace(/\n/g, ' ');
-            quotedText = `\n\n> ↩️ *Respondiendo a:* "${shortText}..."`;
+            quotedMeta = { type: 'text', text: String(quotedMsg.content || quotedMsg.text || '').slice(0, 120) };
+            quotedText = '';
           }
         } else {
           quotedText = '';
@@ -333,11 +338,12 @@ export default async function handler(req, res) {
 
       const newMsgNode = {
         role: 'user',
-        content: (textResponse || '') + quotedText,
+        content: textResponse || '',
         timestamp: new Date().toISOString(),
         meta_id: messageId,
         ...(messageObj._mediaUrl && { media_url: messageObj._mediaUrl }),
-        ...(messageObj._mediaType && { media_type: messageObj._mediaType })
+        ...(messageObj._mediaType && { media_type: messageObj._mediaType }),
+        ...(quotedMeta && { reply_to: quotedMeta })
       };
 
       if (existingChats && existingChats.length > 0) {
