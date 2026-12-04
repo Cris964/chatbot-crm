@@ -327,7 +327,7 @@ export default async function handler(req, res) {
             quotedText = `\n\n> ↩️ *Respondiendo a:* "${shortText}..."`;
           }
         } else {
-          quotedText = `\n\n> ↩️ *Respondiendo a un mensaje anterior*`;
+          quotedText = '';
         }
       }
 
