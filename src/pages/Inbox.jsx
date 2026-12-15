@@ -22,7 +22,12 @@ const dedupeMessages = (msgs) => {
       const sameRole = (prev.role || '') === (m.role || '')
       const sameContent = (prev.content || '') === (m.content || '')
       const dt = Math.abs(new Date(prev.timestamp || 0) - new Date(m.timestamp || 0))
-      if (sameRole && sameContent && dt < 120000) continue
+      // Dos fotos seguidas comparten el texto '📷 Imagen recibida'; solo son
+      // duplicado real si coinciden la URL del media o el meta_id del mensaje.
+      const isMedia = !!(m.media_url || prev.media_url || m.media_type || prev.media_type)
+      const sameMedia = (m.media_url || '') === (prev.media_url || '')
+      const sameMeta = m.meta_id && prev.meta_id && m.meta_id === prev.meta_id
+      if (sameRole && sameContent && dt < 120000 && (!isMedia || sameMedia || sameMeta)) continue
     }
     out.push(m)
   }
