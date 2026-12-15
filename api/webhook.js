@@ -1,6 +1,25 @@
 import { createClient } from '@supabase/supabase-js';
 import { processMediaMessage } from './_mediaHelper.js';
 
+
+/** Agrega un mensaje releyendo la conversación justo antes de escribir, con reintento.
+ *  Evita que dos fotos que llegan a la vez se pisen (la segunda escribe sobre la primera). */
+async function appendMessageSafe(supabase, conversationId, node) {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const { data } = await supabase.from('conversations').select('messages').eq('id', conversationId).single();
+    const msgs = data?.messages || [];
+    if (node.meta_id && msgs.some(m => m.meta_id === node.meta_id)) return msgs;
+    if (!node.meta_id && msgs.some(m => m.timestamp === node.timestamp && m.content === node.content)) return msgs;
+    const next = [...msgs, node];
+    await supabase.from('conversations').update({ messages: next, updated_at: new Date().toISOString() }).eq('id', conversationId);
+    const { data: verify } = await supabase.from('conversations').select('messages').eq('id', conversationId).single();
+    const ok = (verify?.messages || []).some(m => node.meta_id ? m.meta_id === node.meta_id : (m.timestamp === node.timestamp && m.content === node.content));
+    if (ok) return verify.messages;
+    await new Promise(r => setTimeout(r, 90 + attempt * 130));
+  }
+  return null;
+}
+
 export default async function handler(req, res) {
   // Sub-API de soporte montada aquí para no exceder el límite de funciones de Vercel.
   if (req.query?.route === 'support' || req.query?.route === 'kanba' || req.query?.route === 'remarketing') {
@@ -159,6 +178,17 @@ export default async function handler(req, res) {
       const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
       const supabase = createClient(supabaseUrl, supabaseKey);
 
+      let extraMessages = [];
+      if (Array.isArray(body?.entry)) {
+        for (const e of body.entry) {
+          for (const c of e?.changes || []) {
+            const v = c?.value;
+            if (v && Array.isArray(v.messages) && v.messages.length > 1) {
+              extraMessages = v.messages.slice(1);
+            }
+          }
+        }
+      }
       let textResponse = messageObj.text?.body;
       let adHeadline = messageObj.referral?.headline || messageObj.referral?.body || null;
       let adId = messageObj.referral?.source_id || null;
@@ -353,16 +383,11 @@ export default async function handler(req, res) {
           return res.status(200).send('DUPLICATE_IGNORED');
         }
 
-        finalMessages = [...(chat.messages || []), newMsgNode];
-        const updateData = {
-             messages: finalMessages,
-             updated_at: new Date().toISOString(),
-             channel: channel
-        };
-        if (senderName && senderName !== 'Cliente') {
-            updateData.user_name = senderName;
-        }
-        await supabase.from('conversations').update(updateData).eq('id', chat.id);
+        const merged = await appendMessageSafe(supabase, chat.id, newMsgNode);
+        finalMessages = merged || [...(chat.messages || []), newMsgNode];
+        const updateData = { channel: channel };
+        if (senderName && senderName !== 'Cliente') updateData.user_name = senderName;
+        if (Object.keys(updateData).length) await supabase.from('conversations').update(updateData).eq('id', chat.id);
         conversationId = chat.id;
       } else {
         finalMessages = [newMsgNode];
@@ -391,6 +416,29 @@ export default async function handler(req, res) {
             try { await supabase.from('processed_messages').insert([{ id: 'INSERT_ERR_' + String(insertErr.message).substring(0, 50) }]); } catch(e){}
         }
         conversationId = insertedChat?.id;
+      }
+
+      // Mensajes extra del mismo lote (varias fotos): se guardan todos antes de la IA.
+      if (extraMessages.length && conversationId) {
+        const waTok = clients?.[0]?.whatsapp_token || process.env.WHATSAPP_TOKEN;
+        const oaKey = clients?.[0]?.openai_key || process.env.OPENAI_API_KEY;
+        for (const em of extraMessages) {
+          try {
+            let content = em.text?.body || '';
+            let mediaUrl, mediaType;
+            if (!content && em.type && em.type !== 'text' && waTok) {
+              const mr = await processMediaMessage(em, waTok, oaKey, supabase, recipientId, { transcribe: false });
+              if (mr && typeof mr === 'object') { content = mr.text; mediaUrl = mr.mediaUrl; mediaType = mr.mediaType; }
+              else content = mr;
+            }
+            if (!content) continue;
+            const node = { role: 'user', content, timestamp: new Date().toISOString(), meta_id: em.id,
+              ...(mediaUrl && { media_url: mediaUrl }), ...(mediaType && { media_type: mediaType }) };
+            await appendMessageSafe(supabase, conversationId, node);
+            finalMessages.push(node);
+            try { await supabase.from('processed_messages').insert([{ id: em.id }]); } catch (e) {}
+          } catch (e) { console.error('[EXTRA MSG]', e); }
+        }
       }
 
       // 3. AUTO-CREATE LEAD — Siempre que llegue un mensaje, upsert al pipeline
