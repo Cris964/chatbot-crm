@@ -763,6 +763,7 @@ export default function Inbox() {
       .from('team_members')
       .select('user_id, full_name')
       .eq('client_id', tenant.clientId)
+      .eq('status', 'activo')
     if (data) setTeamMembers(data)
   }
 
