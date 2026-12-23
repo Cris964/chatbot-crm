@@ -857,6 +857,38 @@ export default function Inbox() {
     useEffect(() => {
       fetchConversations(true);
     }, [fetchLimit]);
+
+    // Filtro por etiqueta en servidor: trae todos los chats con esa etiqueta,
+    // no solo los 300 más recientes que están cargados en memoria.
+    useEffect(() => {
+      if (!labelFilter) {
+        fetchConversations(false);
+        return;
+      }
+      let cancelled = false;
+      const run = async () => {
+        if (!tenant.clientId) return;
+        setIsLoading(true);
+        try {
+          let q = supabase
+            .from('conversations')
+            .select('*, clients(*)')
+            .eq('client_id', tenant.clientId)
+            .or('archived.eq.false,archived.is.null')
+            .contains('labels', [labelFilter]);
+          if (!tenant.isAdmin && tenant.session?.user?.id) {
+            q = q.eq('assigned_to', tenant.session.user.id);
+          }
+          const { data, error } = await q.order('updated_at', { ascending: false }).limit(1000);
+          if (error) { setDebugError(error.message); return; }
+          if (!cancelled) setConversationsList((data || []).map(c => mapRawConversation(c, teamMembers)));
+        } finally {
+          if (!cancelled) setIsLoading(false);
+        }
+      };
+      run();
+      return () => { cancelled = true; };
+    }, [labelFilter]);
     const handleSendMessage = async (e) => {
     e.preventDefault()
     if (!newMessage.trim() && !pendingFile) return
